@@ -1,0 +1,53 @@
+version: '3.9'
+
+services:
+  # ── MongoDB ─────────────────────────────────────────────────────────────────
+  mongo:
+    image: mongo:7.0
+    container_name: retifica_mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: retifica_motores
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - retifica_net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── API ──────────────────────────────────────────────────────────────────────
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: retifica_api
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - MONGODB_URI=mongodb://mongo:27017/retifica_motores
+      - JWT_SECRET=retifica_jwt_secret_troque_em_producao_2025
+      - JWT_EXPIRES_IN=7d
+      - CORS_ORIGIN=*
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - retifica_net
+    volumes:
+      - ./frontend:/app/frontend:ro
+
+volumes:
+  mongo_data:
+    driver: local
+
+networks:
+  retifica_net:
+    driver: bridge
